@@ -90,6 +90,94 @@ public class DockerService {
         return response.getId();
     }
 
+    public record ContainerMetadata(String containerName, String serviceName){}
+    public record NetworkMetadata(String networkId, String networkName){}
+    public record ImageMetadata(String imageId, String imageName, String imageServiceName){}
+
+    public Map<String, ContainerMetadata> getContainerMetadata(List<String> containerIds) {
+        List<Container> containers = dockerClient.listContainersCmd()
+                .withShowAll(true)
+                .withIdFilter(containerIds)
+                .exec();
+        Map<String, ContainerMetadata> map = new HashMap<>();
+
+        for (Container container : containers) {
+
+            String containerName = null, serviceName = null;
+            String[] names = container.getNames();
+
+            if (names != null && names.length > 0 && names[0] != null) {
+                String rawName = names[0];
+                containerName = rawName.startsWith("/") ? rawName.substring(1) : rawName;
+            }else continue;
+
+            Map<String, String> labels = container.getLabels();
+            if (labels != null) {
+                serviceName = labels.get("com.docker.compose.service");
+            }
+
+            ContainerMetadata metadata = new ContainerMetadata(containerName, serviceName);
+            map.put(container.getId(), metadata);
+        }
+        return map;
+    }
+
+    public List<NetworkMetadata> getNetworkMetadata(List<String> containerIds) {
+        List<Container> containers = dockerClient.listContainersCmd()
+                .withShowAll(true)
+                .withIdFilter(containerIds)
+                .exec();
+
+        Map<String, NetworkMetadata> metadata = new HashMap<>();
+
+        for (Container container : containers) {
+            if (container.getNetworkSettings() == null ||
+                    container.getNetworkSettings().getNetworks() == null) {
+                continue;
+            }
+
+            for (Map.Entry<String, ContainerNetwork> entry :
+                    container.getNetworkSettings().getNetworks().entrySet()) {
+
+                String networkName = entry.getKey();
+                String networkId = entry.getValue().getNetworkID();
+
+                metadata.putIfAbsent(
+                        networkId,
+                        new NetworkMetadata(networkId, networkName)
+                );
+            }
+        }
+
+        return new ArrayList<>(metadata.values());
+    }
+
+    public List<ImageMetadata> getImageMetadata(List<String> containerIds) {
+        Map<String, ImageMetadata> metadata = new HashMap<>();
+
+        for (String containerId : containerIds) {
+            InspectContainerResponse info = dockerClient
+                    .inspectContainerCmd(containerId)
+                    .exec();
+
+            Map<String, String> labels = info.getConfig().getLabels();
+
+            String serviceName = labels != null
+                    ? labels.get("com.docker.compose.service")
+                    : null;
+
+            String imageId = info.getImageId();
+            String imageName = info.getConfig().getImage();
+
+            metadata.putIfAbsent(
+                    imageId,
+                    new ImageMetadata(imageId, imageName, serviceName)
+            );
+        }
+
+        return new ArrayList<>(metadata.values());
+    }
+
     public void startContainer(
             String containerId,
             String networkId) {
