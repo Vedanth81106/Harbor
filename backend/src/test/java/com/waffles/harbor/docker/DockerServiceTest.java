@@ -13,14 +13,16 @@ import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.command.InspectImageCmd;
 import com.github.dockerjava.api.command.InspectImageResponse;
 import com.github.dockerjava.api.command.InspectNetworkCmd;
+import com.github.dockerjava.api.command.ListContainersCmd;
 import com.github.dockerjava.api.command.RemoveContainerCmd;
 import com.github.dockerjava.api.command.RemoveImageCmd;
 import com.github.dockerjava.api.command.RemoveNetworkCmd;
 import com.github.dockerjava.api.command.StartContainerCmd;
 import com.github.dockerjava.api.command.StopContainerCmd;
 import com.github.dockerjava.api.exception.NotFoundException;
-import com.github.dockerjava.api.model.ContainerConfig;
-import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.Container;
+import com.github.dockerjava.api.model.ContainerNetwork;
+import com.github.dockerjava.api.model.ContainerNetworkSettings;
 import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.Network;
 import org.junit.jupiter.api.BeforeEach;
@@ -336,35 +338,38 @@ class DockerServiceTest {
         verify(dockerClient, never()).removeImageCmd(any());
     }
 
-    @Test
-    void shouldReturnFirstExposedImagePort() {
-        InspectImageCmd inspect = mock(InspectImageCmd.class);
-        ContainerConfig config = mock(ContainerConfig.class);
-        when(config.getExposedPorts()).thenReturn(
-                new ExposedPort[]{new ExposedPort(8080), new ExposedPort(9090)}
-        );
-        InspectImageResponse image = new InspectImageResponse().withConfig(config);
-        when(dockerClient.inspectImageCmd("project:latest")).thenReturn(inspect);
-        when(inspect.exec()).thenReturn(image);
-
-        assertEquals(8080, dockerService.getExposedImagePort("project:latest"));
-    }
+    // ---------- network metadata ----------
 
     @Test
-    void shouldThrowWhenImageHasNoExposedPort() {
-        InspectImageCmd inspect = mock(InspectImageCmd.class);
-        ContainerConfig config = mock(ContainerConfig.class);
-        when(config.getExposedPorts()).thenReturn(null);
-        InspectImageResponse image = new InspectImageResponse().withConfig(config);
-        when(dockerClient.inspectImageCmd("project:latest")).thenReturn(inspect);
-        when(inspect.exec()).thenReturn(image);
+    void shouldIgnoreNetworksWithoutAssignedEndpointId() {
+        ListContainersCmd listContainers = mock(ListContainersCmd.class);
+        when(dockerClient.listContainersCmd()).thenReturn(listContainers);
+        when(listContainers.withShowAll(true)).thenReturn(listContainers);
+        when(listContainers.withIdFilter(any())).thenReturn(listContainers);
 
-        IllegalStateException exception = assertThrows(
-                IllegalStateException.class,
-                () -> dockerService.getExposedImagePort("project:latest")
+        Container container = mock(Container.class);
+        ContainerNetworkSettings settings = mock(ContainerNetworkSettings.class);
+        when(listContainers.exec()).thenReturn(java.util.List.of(container));
+        when(container.getNetworkSettings()).thenReturn(settings);
+
+        ContainerNetwork incomplete = mock(ContainerNetwork.class);
+        when(incomplete.getNetworkID()).thenReturn("");
+
+        ContainerNetwork complete = mock(ContainerNetwork.class);
+        when(complete.getNetworkID()).thenReturn(NETWORK_ID);
+
+        when(settings.getNetworks()).thenReturn(Map.of(
+                "pending_default", incomplete,
+                NETWORK_NAME, complete
+        ));
+
+        var networks = dockerService.getNetworkMetadata(
+                java.util.List.of("container-id")
         );
 
-        assertTrue(exception.getMessage().contains("exposed port"));
+        assertEquals(1, networks.size());
+        assertEquals(NETWORK_ID, networks.getFirst().networkId());
+        assertEquals(NETWORK_NAME, networks.getFirst().networkName());
     }
 
     // ---------- tearDownDeployment ----------

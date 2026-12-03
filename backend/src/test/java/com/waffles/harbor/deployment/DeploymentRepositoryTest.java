@@ -67,6 +67,7 @@ class DeploymentRepositoryTest {
                 .project(project)
                 .deploymentType(DeploymentType.DOCKERFILE)
                 .status(status)
+                .publicPort(8080)
                 .build();
     }
 
@@ -223,5 +224,21 @@ class DeploymentRepositoryTest {
 
         assertEquals(2, ready.size());
         assertTrue(ready.stream().allMatch(d -> d.getStatus() == DeploymentStatus.READY));
+    }
+
+    @Test
+    void shouldPersistPublicServiceConfiguration() {
+        User user = createAndSaveUser("testUser");
+        Project project = createAndSaveProject(user, "project");
+        Deployment deployment = createDeployment(project, DeploymentStatus.QUEUED);
+        deployment.setPublicService("web");
+        deployment.setPublicPort(3000);
+
+        Deployment saved = deploymentRepository.saveAndFlush(deployment);
+
+        Optional<Deployment> found = deploymentRepository.findById(saved.getDeploymentId());
+        assertTrue(found.isPresent());
+        assertEquals("web", found.get().getPublicService());
+        assertEquals(3000, found.get().getPublicPort());
     }
 }

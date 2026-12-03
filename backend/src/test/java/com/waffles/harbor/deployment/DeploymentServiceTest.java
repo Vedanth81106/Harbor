@@ -109,6 +109,7 @@ class DeploymentServiceTest {
                 .project(project)
                 .deploymentType(DeploymentType.DOCKERFILE)
                 .status(DeploymentStatus.QUEUED)
+                .publicPort(8080)
                 .build();
     }
 
@@ -245,13 +246,44 @@ class DeploymentServiceTest {
     }
 
     @Test
+    void shouldStreamLogsFromPublicComposeService() {
+        deployment.setPublicService("web");
+        deployment.addResource(DeploymentResource.builder()
+                .resourceType(ResourceType.CONTAINER)
+                .externalId("public-container")
+                .resourceName("project-web-1")
+                .serviceName("web")
+                .build());
+        deployment.addResource(DeploymentResource.builder()
+                .resourceType(ResourceType.CONTAINER)
+                .externalId("database-container")
+                .resourceName("project-db-1")
+                .serviceName("db")
+                .build());
+
+        SseEmitter emitter = new SseEmitter();
+        when(deploymentRepository.findByDeploymentIdAndProject_User(deploymentId, user))
+                .thenReturn(Optional.of(deployment));
+        when(sseService.streamContainerLogs("public-container")).thenReturn(emitter);
+
+        SseEmitter result = deploymentService.getDeploymentLogs(user, deploymentId);
+
+        assertSame(emitter, result);
+        verify(sseService).streamContainerLogs("public-container");
+    }
+
+    @Test
     void shouldRejectCreatingDeploymentForMissingProject() {
         when(projectRepository.findByUserAndProjectId(user, projectId))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 ProjectNotFoundException.class,
-                () -> deploymentService.createDeployment(user, projectId)
+                () -> deploymentService.createDeployment(
+                        user,
+                        projectId,
+                        DeploymentRequest.builder().publicPort(8080).build()
+                )
         );
 
         verify(deploymentRepository, never()).save(any());
@@ -268,7 +300,14 @@ class DeploymentServiceTest {
                     return saved;
                 });
 
-        DeploymentResponse response = deploymentService.createDeployment(user, projectId);
+        DeploymentRequest request = DeploymentRequest.builder()
+                .publicPort(8080)
+                .build();
+        DeploymentResponse response = deploymentService.createDeployment(
+                user,
+                projectId,
+                request
+        );
 
         ArgumentCaptor<Deployment> captor = ArgumentCaptor.forClass(Deployment.class);
         verify(deploymentRepository).save(captor.capture());
@@ -277,10 +316,44 @@ class DeploymentServiceTest {
         assertEquals(DeploymentStatus.QUEUED, saved.getStatus());
         assertEquals(DeploymentType.DOCKERFILE, saved.getDeploymentType());
         assertSame(project, saved.getProject());
+        assertNull(saved.getPublicService());
+        assertEquals(8080, saved.getPublicPort());
 
         assertEquals(deploymentId, response.getDeploymentId());
         assertEquals(projectId, response.getProjectId());
         assertEquals(DeploymentStatus.QUEUED, response.getStatus());
+        assertNull(response.getPublicService());
+        assertEquals(8080, response.getPublicPort());
+    }
+
+    @Test
+    void shouldPersistPublicServiceConfigurationOnCreate() {
+        when(projectRepository.findByUserAndProjectId(user, projectId))
+                .thenReturn(Optional.of(project));
+        when(deploymentRepository.save(any(Deployment.class)))
+                .thenAnswer(invocation -> {
+                    Deployment saved = invocation.getArgument(0);
+                    saved.setDeploymentId(deploymentId);
+                    return saved;
+                });
+
+        DeploymentRequest request = DeploymentRequest.builder()
+                .publicService("web")
+                .publicPort(3000)
+                .build();
+        DeploymentResponse response = deploymentService.createDeployment(
+                user,
+                projectId,
+                request
+        );
+
+        ArgumentCaptor<Deployment> captor = ArgumentCaptor.forClass(Deployment.class);
+        verify(deploymentRepository).save(captor.capture());
+
+        assertEquals("web", captor.getValue().getPublicService());
+        assertEquals(3000, captor.getValue().getPublicPort());
+        assertEquals("web", response.getPublicService());
+        assertEquals(3000, response.getPublicPort());
     }
 
     @Test
@@ -334,10 +407,11 @@ class DeploymentServiceTest {
     }
 
     @Test
-    void shouldRejectComposeDeploymentUntilComposeIsImplemented() throws Exception {
+    void shouldMarkComposeDeploymentFailedWhenStrategyFails() throws Exception {
         Path directory = Path.of(deploymentDirectory());
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("compose.yaml"), "services: {}");
+        deployment.setPublicService("web");
 
         when(deploymentRepository.findByDeploymentIdAndProject_User(deploymentId, user))
                 .thenReturn(Optional.of(deployment));
@@ -355,6 +429,28 @@ class DeploymentServiceTest {
 
         assertEquals(DeploymentStatus.FAILED, deployment.getStatus());
         verify(deploymentStrategyFactory).getStrategy(DeploymentType.COMPOSE);
+    }
+
+    @Test
+    void shouldRejectComposeDeploymentWithoutPublicService() throws Exception {
+        Path directory = Path.of(deploymentDirectory());
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve("compose.yaml"), "services: {}");
+
+        when(deploymentRepository.findByDeploymentIdAndProject_User(deploymentId, user))
+                .thenReturn(Optional.of(deployment));
+        when(composeFileDetector.detectComposeFiles(deploymentDirectory()))
+                .thenReturn(Optional.of(directory.resolve("compose.yaml")));
+
+        DeploymentStateException exception = assertThrows(
+                DeploymentStateException.class,
+                () -> deploymentService.executeDeployment(user, deploymentId)
+        );
+
+        assertTrue(exception.getMessage().contains("publicService"));
+        assertEquals(DeploymentType.COMPOSE, deployment.getDeploymentType());
+        assertEquals(DeploymentStatus.FAILED, deployment.getStatus());
+        verifyNoInteractions(deploymentStrategyFactory);
     }
 
     @Test
@@ -509,6 +605,7 @@ class DeploymentServiceTest {
                 .project(project)
                 .deploymentType(DeploymentType.DOCKERFILE)
                 .status(DeploymentStatus.READY)
+                .publicPort(8080)
                 .build();
         attachResources(second, "project:2");
 

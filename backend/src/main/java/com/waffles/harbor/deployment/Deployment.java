@@ -49,6 +49,12 @@ public class Deployment {
 
     private String commitHash;
 
+    @Column(name = "public_service")
+    private String publicService;
+
+    @Column(name = "public_port", nullable = false)
+    private Integer publicPort;
+
     @CreationTimestamp
     @Column(name="created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

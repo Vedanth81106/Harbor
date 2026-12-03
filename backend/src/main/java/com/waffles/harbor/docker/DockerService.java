@@ -90,7 +90,7 @@ public class DockerService {
         return response.getId();
     }
 
-    public record ContainerMetadata(String containerName, String serviceName){}
+    public record ContainerMetadata(String containerName, String serviceName, List<Integer> exposedPorts){}
     public record NetworkMetadata(String networkId, String networkName){}
     public record ImageMetadata(String imageId, String imageName, String imageServiceName){}
 
@@ -102,6 +102,11 @@ public class DockerService {
         Map<String, ContainerMetadata> map = new HashMap<>();
 
         for (Container container : containers) {
+
+            List<Integer> exposedPorts = Arrays.stream(container.getPorts())
+                    .map(ContainerPort::getPrivatePort)
+                    .distinct()
+                    .toList();
 
             String containerName = null, serviceName = null;
             String[] names = container.getNames();
@@ -116,7 +121,7 @@ public class DockerService {
                 serviceName = labels.get("com.docker.compose.service");
             }
 
-            ContainerMetadata metadata = new ContainerMetadata(containerName, serviceName);
+            ContainerMetadata metadata = new ContainerMetadata(containerName, serviceName, exposedPorts);
             map.put(container.getId(), metadata);
         }
         return map;
@@ -141,6 +146,14 @@ public class DockerService {
 
                 String networkName = entry.getKey();
                 String networkId = entry.getValue().getNetworkID();
+
+                // Containers created with `compose up --no-start` report their
+                // networks before Docker assigns endpoint IDs, so skip those
+                // incomplete entries. Harbor records its own network resource
+                // separately using the real ID returned by createNetwork.
+                if (networkId == null || networkId.isBlank()) {
+                    continue;
+                }
 
                 metadata.putIfAbsent(
                         networkId,
@@ -178,10 +191,12 @@ public class DockerService {
         return new ArrayList<>(metadata.values());
     }
 
-    public void startContainer(
-            String containerId,
-            String networkId) {
+    public void startContainer(String containerId, String networkId) {
+        connectTraefikToNetwork(networkId);
+        dockerClient.startContainerCmd(containerId).exec();
+    }
 
+    public void connectTraefikToNetwork(String networkId) {
         String traefikId = dockerClient
                 .inspectContainerCmd(TRAEFIK_CONTAINER)
                 .exec()
@@ -199,8 +214,25 @@ public class DockerService {
                     .withContainerId(traefikId)
                     .exec();
         }
+    }
 
-        dockerClient.startContainerCmd(containerId).exec();
+    public void disconnectTraefikFromNetwork(String networkIdOrName) {
+        try {
+            String traefikId = dockerClient
+                    .inspectContainerCmd(TRAEFIK_CONTAINER)
+                    .exec()
+                    .getId();
+
+            dockerClient.disconnectFromNetworkCmd()
+                    .withContainerId(traefikId)
+                    .withNetworkId(networkIdOrName)
+                    .exec();
+        } catch (NotFoundException e) {
+            log.debug(
+                    "Traefik or network attachment {} is already absent.",
+                    networkIdOrName
+            );
+        }
     }
 
     public void stopContainer(String containerId) {
@@ -251,22 +283,6 @@ public class DockerService {
         } catch (NotFoundException e) {
             log.debug("Image {} is already absent.", imageName);
         }
-    }
-
-    public int getExposedImagePort(String imageName) {
-        InspectImageResponse image = dockerClient
-                .inspectImageCmd(imageName)
-                .exec();
-
-        ExposedPort[] ports = image.getConfig().getExposedPorts();
-
-        if (ports == null || ports.length == 0) {
-            throw new IllegalStateException(
-                    "Could not find an exposed port in image " + imageName
-            );
-        }
-
-        return ports[0].getPort();
     }
 
     /**
@@ -367,6 +383,28 @@ public class DockerService {
         }
     }
 
+    public List<String> getContainerNetworkIds(String containerId) {
+
+        InspectContainerResponse info = dockerClient
+                .inspectContainerCmd(containerId)
+                .exec();
+
+        if (info.getNetworkSettings() == null ||
+                info.getNetworkSettings().getNetworks() == null) {
+            return List.of();
+        }
+
+        return info.getNetworkSettings()
+                .getNetworks()
+                .values()
+                .stream()
+                .map(ContainerNetwork::getNetworkID)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+
     public String createNetwork(UUID deploymentId){
         String networkName = getNetworkName(deploymentId);
         try {
@@ -386,7 +424,7 @@ public class DockerService {
         return getNetworkName(deploymentId);
     }
 
-    private void removeNetworkIfPresent(String networkId) {
+    public void removeNetworkIfPresent(String networkId) {
         try {
             Network network = dockerClient.inspectNetworkCmd()
                     .withNetworkId(networkId)
