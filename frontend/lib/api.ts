@@ -40,8 +40,15 @@ export type Deployment = {
   projectId: string;
   status: DeploymentStatus;
   commitHash: string | null;
+  publicService: string | null;
+  publicPort: number;
   imageNames: string[];
   hostPort: number;
+};
+
+export type CreateDeploymentInput = {
+  publicPort: number;
+  publicService?: string | null;
 };
 
 type ErrorPayload = {
@@ -223,10 +230,15 @@ export function getDeployment(
   return request<Deployment>(`/deployments/${deploymentId}`, { token, signal });
 }
 
-export function createDeployment(token: string, projectId: string) {
+export function createDeployment(
+  token: string,
+  projectId: string,
+  input: CreateDeploymentInput,
+) {
   return request<Deployment>(`/deployments/${projectId}`, {
     method: "POST",
     token,
+    body: input,
   });
 }
 

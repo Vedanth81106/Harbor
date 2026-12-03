@@ -317,6 +317,20 @@ export default function DeploymentPage() {
             )}
           </Detail>
 
+          <Detail label="Public port">
+            <span className="font-mono text-[12.5px]">{deployment.publicPort}</span>
+          </Detail>
+
+          <Detail label="Public service">
+            {deployment.publicService ? (
+              <span className="font-mono text-[12.5px]">
+                {deployment.publicService}
+              </span>
+            ) : (
+              <span className="text-muted">Dockerfile deployment</span>
+            )}
+          </Detail>
+
           <Detail label="Public URL">
             {liveUrl ? (
               <a

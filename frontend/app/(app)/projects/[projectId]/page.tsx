@@ -48,6 +48,9 @@ export default function ProjectPage() {
   const [repoSaved, setRepoSaved] = useState(false);
   const [repoError, setRepoError] = useState<string | null>(null);
 
+  const [publicServiceDraft, setPublicServiceDraft] = useState("");
+  const [publicPortDraft, setPublicPortDraft] = useState("8080");
+
   const [creating, setCreating] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [cleanupOpen, setCleanupOpen] = useState(false);
@@ -174,6 +177,14 @@ export default function ProjectPage() {
       return;
     }
 
+    const publicPort = Number(publicPortDraft);
+    if (!Number.isInteger(publicPort) || publicPort < 1 || publicPort > 65535) {
+      setActionError("Enter a public port between 1 and 65535.");
+      return;
+    }
+
+    const publicService = publicServiceDraft.trim();
+
     setCreating(true);
     setActionError(null);
 
@@ -181,6 +192,10 @@ export default function ProjectPage() {
       const deployment = await createDeployment(
         accessToken,
         project.projectId,
+        {
+          publicPort,
+          publicService: publicService || null,
+        },
       );
       setDeployments((current) => [deployment, ...current]);
       await runDeployment(deployment.deploymentId);
@@ -320,6 +335,49 @@ export default function ProjectPage() {
             </Button>
           </div>
         </form>
+      </section>
+
+      <section className={`${cardClass} p-6`}>
+        <h2 className="text-[16px] font-medium text-fg">Public access</h2>
+        <p className="mt-1 text-[13.5px] text-muted">
+          Choose the container port to expose. Compose deployments also need the
+          service name; leave it blank for Dockerfile deployments.
+        </p>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="public-port" className={labelClass}>
+              Public port
+            </label>
+            <input
+              id="public-port"
+              type="number"
+              min={1}
+              max={65535}
+              required
+              disabled={busy}
+              value={publicPortDraft}
+              onChange={(event) => setPublicPortDraft(event.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="public-service" className={labelClass}>
+              Compose service (optional)
+            </label>
+            <input
+              id="public-service"
+              type="text"
+              autoComplete="off"
+              placeholder="web"
+              disabled={busy}
+              value={publicServiceDraft}
+              onChange={(event) => setPublicServiceDraft(event.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
       </section>
 
       <section className={cardClass}>

@@ -10,6 +10,7 @@ import com.waffles.harbor.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -53,6 +54,8 @@ class DeploymentControllerTest {
                 .projectId(projectId)
                 .status(DeploymentStatus.READY)
                 .commitHash("abc123")
+                .publicService("web")
+                .publicPort(8080)
                 .imageNames(List.of("project:abc123"))
                 .build();
     }
@@ -124,18 +127,87 @@ class DeploymentControllerTest {
         User user = createUser("happy");
         UUID projectId = UUID.randomUUID();
         DeploymentResponse response = createDeploymentResponse(projectId);
+        DeploymentRequest request = DeploymentRequest.builder()
+                .publicService("web")
+                .publicPort(8080)
+                .build();
 
-        when(deploymentService.createDeployment(user, projectId)).thenReturn(response);
+        when(deploymentService.createDeployment(user, projectId, request))
+                .thenReturn(response);
 
         mockMvc.perform(
                         post("/deployments/" + projectId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"publicService\":\"web\",\"publicPort\":8080}")
                                 .with(csrf())
                                 .with(authentication(auth(user)))
                 )
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.deploymentId").value(response.getDeploymentId().toString()));
+                .andExpect(jsonPath("$.deploymentId").value(response.getDeploymentId().toString()))
+                .andExpect(jsonPath("$.publicService").value("web"))
+                .andExpect(jsonPath("$.publicPort").value(8080));
 
-        verify(deploymentService).createDeployment(user, projectId);
+        verify(deploymentService).createDeployment(user, projectId, request);
+    }
+
+    @Test
+    void shouldCreateDeploymentWithoutPublicService() throws Exception {
+        User user = createUser("happy");
+        UUID projectId = UUID.randomUUID();
+        DeploymentResponse response = createDeploymentResponse(projectId);
+        response.setPublicService(null);
+        DeploymentRequest request = DeploymentRequest.builder()
+                .publicPort(8080)
+                .build();
+
+        when(deploymentService.createDeployment(user, projectId, request))
+                .thenReturn(response);
+
+        mockMvc.perform(
+                        post("/deployments/" + projectId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"publicPort\":8080}")
+                                .with(csrf())
+                                .with(authentication(auth(user)))
+                )
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.publicPort").value(8080));
+
+        verify(deploymentService).createDeployment(user, projectId, request);
+    }
+
+    @Test
+    void shouldRejectCreateWithoutPublicPort() throws Exception {
+        User user = createUser("happy");
+        UUID projectId = UUID.randomUUID();
+
+        mockMvc.perform(
+                        post("/deployments/" + projectId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"publicService\":\"web\"}")
+                                .with(csrf())
+                                .with(authentication(auth(user)))
+                )
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(deploymentService);
+    }
+
+    @Test
+    void shouldRejectCreateWithInvalidPublicPort() throws Exception {
+        User user = createUser("happy");
+        UUID projectId = UUID.randomUUID();
+
+        mockMvc.perform(
+                        post("/deployments/" + projectId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"publicPort\":70000}")
+                                .with(csrf())
+                                .with(authentication(auth(user)))
+                )
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(deploymentService);
     }
 
     @Test

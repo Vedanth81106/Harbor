@@ -19,6 +19,8 @@ public class DeploymentResponse {
     private UUID projectId;
     private DeploymentStatus status;
     private String commitHash;
+    private String publicService;
+    private Integer publicPort;
     private List<String> imageNames;
     private int hostPort;
 }

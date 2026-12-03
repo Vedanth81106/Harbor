@@ -46,7 +46,7 @@ public class DockerfileDeploymentStrategy implements DeploymentStrategy{
             imageName = builtImage.imageName();
 
             containerId = createContainer(
-                    deployment.getDeploymentId(),
+                    deployment,
                     builtImage.imageName(),
                     networkId
             );
@@ -146,13 +146,13 @@ public class DockerfileDeploymentStrategy implements DeploymentStrategy{
 
 
     private String createContainer(
-            UUID deploymentId,
+            Deployment deployment,
             String imageName,
             String networkId) {
 
-        int containerPort = dockerService.getExposedImagePort(imageName);
+        int containerPort = deployment.getPublicPort();
         String containerName = "harbor-"
-                + deploymentId.toString().substring(0, 8);
+                + deployment.getDeploymentId().toString().substring(0, 8);
 
         return dockerService.createContainer(
                 imageName,

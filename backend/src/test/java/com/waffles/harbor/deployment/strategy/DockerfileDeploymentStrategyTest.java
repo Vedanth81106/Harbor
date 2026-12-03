@@ -64,6 +64,7 @@ class DockerfileDeploymentStrategyTest {
                 .project(project)
                 .deploymentType(DeploymentType.DOCKERFILE)
                 .status(DeploymentStatus.QUEUED)
+                .publicPort(8080)
                 .build();
     }
 
@@ -87,7 +88,6 @@ class DockerfileDeploymentStrategyTest {
                 .thenReturn(GitCommit.builder().hash("abc123").build());
         when(dockerService.buildImage(directory.toString(), projectId + ":abc123"))
                 .thenReturn("image-id");
-        when(dockerService.getExposedImagePort(projectId + ":abc123")).thenReturn(8080);
         when(dockerService.createContainer(
                 projectId + ":abc123", 8080, containerName(), "network-id"
         )).thenReturn("container-id");
@@ -136,8 +136,9 @@ class DockerfileDeploymentStrategyTest {
         when(gitService.getLatestCommit(anyString()))
                 .thenReturn(GitCommit.builder().hash("abc123").build());
         when(dockerService.buildImage(anyString(), anyString())).thenReturn("image-id");
-        when(dockerService.getExposedImagePort(projectId + ":abc123"))
-                .thenThrow(new IllegalStateException("no port"));
+        when(dockerService.createContainer(
+                projectId + ":abc123", 8080, containerName(), "network-id"
+        )).thenThrow(new IllegalStateException("container failed"));
 
         assertThrows(
                 IllegalStateException.class,

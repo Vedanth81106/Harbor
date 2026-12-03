@@ -42,6 +42,7 @@ class DeploymentRecoveryServiceTest {
                 .deploymentId(UUID.randomUUID())
                 .deploymentType(DeploymentType.DOCKERFILE)
                 .status(DeploymentStatus.READY)
+                .publicPort(8080)
                 .build();
 
         if (withResources) {

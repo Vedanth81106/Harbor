@@ -1,6 +1,7 @@
 package com.waffles.harbor.deployment;
 
 import com.waffles.harbor.user.User;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -51,10 +52,11 @@ public class DeploymentController {
     @PostMapping("/{projectId}")
     public ResponseEntity<DeploymentResponse> createDeployment(
             @AuthenticationPrincipal User user,
-            @PathVariable UUID projectId
+            @PathVariable UUID projectId,
+            @Valid @RequestBody DeploymentRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(deploymentService.createDeployment(user, projectId));
+                .body(deploymentService.createDeployment(user, projectId, request));
     }
 
     @PostMapping("/{deploymentId}/execute")

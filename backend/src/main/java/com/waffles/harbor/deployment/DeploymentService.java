@@ -69,9 +69,7 @@ public class DeploymentService {
     public SseEmitter getDeploymentLogs(User user, UUID deploymentId) {
         Deployment deployment = findDeployment(user, deploymentId);
 
-        DeploymentResource container =
-                deployment.getSingleContainerResource();
-
+        DeploymentResource container = findLogContainer(deployment);
         String containerId = container.getExternalId();
 
         if (containerId == null || containerId.isBlank()) {
@@ -83,7 +81,31 @@ public class DeploymentService {
         return sseService.streamContainerLogs(containerId);
     }
 
-    public DeploymentResponse createDeployment(User user, UUID projectId) {
+    private DeploymentResource findLogContainer(Deployment deployment) {
+        List<DeploymentResource> containers = deployment.getContainerResources();
+
+        if (deployment.getPublicService() != null) {
+            for (DeploymentResource container : containers) {
+                if (deployment.getPublicService().equals(container.getServiceName())) {
+                    return container;
+                }
+            }
+        }
+
+        if (containers.size() == 1) {
+            return containers.getFirst();
+        }
+
+        throw new IllegalStateException(
+                "Expected one log container, found " + containers.size()
+        );
+    }
+
+    public DeploymentResponse createDeployment(
+            User user,
+            UUID projectId,
+            DeploymentRequest request
+    ) {
         Project project = projectRepository
                 .findByUserAndProjectId(user, projectId)
                 .orElseThrow(ProjectNotFoundException::new);
@@ -92,6 +114,8 @@ public class DeploymentService {
                 .project(project)
                 .deploymentType(DeploymentType.DOCKERFILE)
                 .status(DeploymentStatus.QUEUED)
+                .publicService(request.getPublicService())
+                .publicPort(request.getPublicPort())
                 .build();
 
         return toResponse(deploymentRepository.save(deployment));
@@ -115,6 +139,7 @@ public class DeploymentService {
             updateStatus(deployment, DeploymentStatus.CLONING);
             cloneRepository(deployment, directory);
             deployment.setDeploymentType(detectDeploymentType(directory));
+            validatePublicServiceConfiguration(deployment);
             deploymentRepository.save(deployment);
 
             DeploymentStrategy strategy =
@@ -281,6 +306,17 @@ public class DeploymentService {
         );
     }
 
+    private void validatePublicServiceConfiguration(Deployment deployment) {
+        if (deployment.getDeploymentType() == DeploymentType.COMPOSE &&
+                (deployment.getPublicService() == null ||
+                        deployment.getPublicService().isBlank() ||
+                        deployment.getPublicPort() == null)) {
+            throw new DeploymentStateException(
+                    "Compose deployments require publicService and publicPort"
+            );
+        }
+    }
+
     private String getDeploymentDirectory(Deployment deployment) {
         Project project = deployment.getProject();
 
@@ -339,6 +375,8 @@ public class DeploymentService {
                 .projectId(deployment.getProject().getProjectId())
                 .status(deployment.getStatus())
                 .commitHash(deployment.getCommitHash())
+                .publicService(deployment.getPublicService())
+                .publicPort(deployment.getPublicPort())
                 .imageNames(deployment.getImageResources().stream()
                         .map(DeploymentResource::getResourceName)
                         .toList())
