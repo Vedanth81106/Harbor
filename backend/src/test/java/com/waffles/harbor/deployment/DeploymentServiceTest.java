@@ -454,15 +454,18 @@ class DeploymentServiceTest {
     }
 
     @Test
-    void shouldPreferDockerfileWhenAComposeFileIsAlsoPresent() throws Exception {
+    void shouldPreferComposeWhenADockerfileIsAlsoPresent() throws Exception {
         Path directory = Path.of(deploymentDirectory());
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("Dockerfile"), "FROM scratch");
         Files.writeString(directory.resolve("compose.yaml"), "services: {}");
+        deployment.setPublicService("web");
 
         when(deploymentRepository.findByDeploymentIdAndProject_User(deploymentId, user))
                 .thenReturn(Optional.of(deployment));
-        when(deploymentStrategyFactory.getStrategy(DeploymentType.DOCKERFILE))
+        when(composeFileDetector.detectComposeFiles(deploymentDirectory()))
+                .thenReturn(Optional.of(directory.resolve("compose.yaml")));
+        when(deploymentStrategyFactory.getStrategy(DeploymentType.COMPOSE))
                 .thenReturn(strategy);
         when(strategy.prepare(deployment, Path.of(deploymentDirectory())))
                 .thenReturn(preparedResult());
@@ -470,8 +473,8 @@ class DeploymentServiceTest {
         DeploymentResponse response = deploymentService.executeDeployment(user, deploymentId);
 
         assertEquals(DeploymentStatus.READY, response.getStatus());
-        assertEquals(DeploymentType.DOCKERFILE, deployment.getDeploymentType());
-        verify(deploymentStrategyFactory).getStrategy(DeploymentType.DOCKERFILE);
+        assertEquals(DeploymentType.COMPOSE, deployment.getDeploymentType());
+        verify(deploymentStrategyFactory).getStrategy(DeploymentType.COMPOSE);
     }
 
     @Test

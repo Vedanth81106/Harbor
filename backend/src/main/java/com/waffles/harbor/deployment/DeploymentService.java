@@ -291,14 +291,14 @@ public class DeploymentService {
     }
 
     private DeploymentType detectDeploymentType(String directory) {
-        // A Dockerfile wins when a repository has both, so Dockerfile
-        // projects keep deploying even if a compose file is also present.
-        if (Files.isRegularFile(Path.of(directory, "Dockerfile"))) {
-            return DeploymentType.DOCKERFILE;
-        }
-
+        // A Compose file wins when a repository has both, so multi-service
+        // stacks are deployed together instead of only their Dockerfile.
         if (composeFileDetector.detectComposeFiles(directory).isPresent()) {
             return DeploymentType.COMPOSE;
+        }
+
+        if (Files.isRegularFile(Path.of(directory, "Dockerfile"))) {
+            return DeploymentType.DOCKERFILE;
         }
 
         throw new DeploymentStateException(
