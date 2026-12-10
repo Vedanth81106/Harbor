@@ -62,7 +62,7 @@ Containers are limited to 512 MiB memory, 0.5 CPU, 100 PIDs, and a `noRestart` p
 
 | Area | Technology |
 |---|---|
-| Frontend | Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS |
+| Frontend | Next.js 16 (App Router) + React 19 + JavaScript (JSX) + Tailwind CSS |
 | Language / runtime | Java 25 |
 | Framework | Spring Boot 4.1.0 (Web MVC, Security, Data JPA, Validation) |
 | Database | PostgreSQL 18 (Compose image) |
@@ -187,7 +187,7 @@ The frontend image runs a production build (`npm run build`, then `next start`),
 
 ### How requests reach the backend
 
-The browser only ever talks to the frontend origin. Requests to `/api/*` are handled by a Next.js route handler (`frontend/app/api/[...path]/route.ts`) that forwards them to `INTERNAL_API_URL`, which Compose sets to `http://spring:8080` on `harbor-network`. This has a few consequences:
+The browser only ever talks to the frontend origin. Requests to `/api/*` are handled by a Next.js route handler (`frontend/app/api/[...path]/route.js`) that forwards them to `INTERNAL_API_URL`, which Compose sets to `http://spring:8080` on `harbor-network`. This has a few consequences:
 
 - The backend has no host port, no Traefik labels, and no public hostname. Nothing outside the stack can call it directly.
 - Authentication, logs (including SSE streaming), uploads, and error responses pass through unchanged; the bearer token is forwarded as-is.
@@ -239,7 +239,6 @@ npm install
 npm run dev       # http://localhost:3000
 npm run build
 npm run start     # production server, used by the Docker image
-npm run typecheck
 ```
 
 The site calls its own `/api` routes; the Next.js server (dev or production) forwards them to `INTERNAL_API_URL`, which defaults to `http://localhost:8080`. Keep the backend running locally, or start it from `backend/` with `./mvnw spring-boot:run`. Set `INTERNAL_API_URL` if the backend lives elsewhere. `NEXT_PUBLIC_API_URL` exists only as an escape hatch to bypass the proxy and call a different origin directly.
