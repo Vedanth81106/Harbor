@@ -38,3 +38,16 @@ jobs:
           tags: |
               ghcr.io/vedanth81106/harbor-backend:latest
               ghcr.io/vedanth81106/harbor-backend:${{ github.sha }}
+
+      # Build and push the frontend
+      - name: Build frontend docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+              ghcr.io/vedanth81106/harbor-frontend:latest
+              ghcr.io/vedanth81106/harbor-frontend:${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=https://harbor.webwaffles.me
+            NEXT_PUBLIC_DEPLOY_DOMAIN=webwaffles.me

@@ -12,19 +12,19 @@ import {
   PageHeader,
   cardClass,
 } from "@/components/app/ui";
-import { isAbortError, listProjects, type Project } from "@/lib/api";
+import { isAbortError, listProjects } from "@/lib/api";
 
 export default function DashboardPage() {
   const { accessToken } = useAuth();
   const reportError = useApiError();
 
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(null);
   const [creating, setCreating] = useState(false);
 
   const loadProjects = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal) => {
       if (!accessToken) return;
 
       setLoading(true);

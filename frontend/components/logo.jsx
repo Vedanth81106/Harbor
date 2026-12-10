@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo({ className = "" }) {
   return (
     <Link
       href="/"

@@ -1,7 +1,6 @@
-import path from "node:path";
-import type { NextConfig } from "next";
+const path = require("node:path");
 
-const nextConfig: NextConfig = {
+const nextConfig = {
   turbopack: {
     root: path.join(__dirname),
   },
@@ -10,4 +9,4 @@ const nextConfig: NextConfig = {
   devIndicators: false,
 };
 
-export default nextConfig;
+module.exports = nextConfig;

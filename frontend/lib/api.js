@@ -11,62 +11,22 @@ export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL
 ).replace(/\/+$/, "");
 
-export type AuthUser = {
-  username: string;
-  email: string;
-};
-
-export type AuthResult = AuthUser & {
-  accessToken: string;
-};
-
-export type Project = {
-  projectId: string;
-  projectName: string;
-  repositoryUrl: string | null;
-};
-
-export type DeploymentStatus =
-  | "QUEUED"
-  | "CLONING"
-  | "BUILDING"
-  | "STARTING"
-  | "READY"
-  | "FAILED"
-  | "STOPPED";
-
-export type Deployment = {
-  deploymentId: string;
-  projectId: string;
-  status: DeploymentStatus;
-  commitHash: string | null;
-  imageName: string | null;
-  hostPort: number;
-};
-
-type ErrorPayload = {
-  status?: number;
-  message?: string;
-};
-
 export class ApiError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
+  constructor(message, status) {
     super(message);
     this.name = "ApiError";
     this.status = status;
   }
 }
 
-export function isAbortError(error: unknown): boolean {
+export function isAbortError(error) {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
-  let payload: ErrorPayload | null = null;
+async function readErrorMessage(response) {
+  let payload = null;
   try {
-    payload = (await response.json()) as ErrorPayload;
+    payload = await response.json();
   } catch {
     // The backend can return an empty or non-JSON body on some failures.
   }
@@ -88,24 +48,14 @@ async function readErrorMessage(response: Response): Promise<string> {
   return backendMessage ?? `Request failed with status ${response.status}.`;
 }
 
-type RequestOptions = {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
-  token?: string | null;
-  body?: unknown;
-  signal?: AbortSignal;
-};
-
-async function request<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
+async function request(path, options = {}) {
   const { method = "GET", token, body, signal } = options;
 
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  let response: Response;
+  let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
@@ -127,23 +77,20 @@ async function request<T>(
   }
 
   if (response.status === 204) {
-    return undefined as T;
+    return undefined;
   }
 
   const text = await response.text();
   if (!text) {
-    return undefined as T;
+    return undefined;
   }
 
-  return JSON.parse(text) as T;
+  return JSON.parse(text);
 }
 
-export async function login(input: {
-  identifier: string;
-  password: string;
-}): Promise<AuthResult> {
+export async function login(input) {
   try {
-    return await request<AuthResult>("/auth/login", {
+    return await request("/auth/login", {
       method: "POST",
       body: {
         usernameOrEmail: input.identifier,
@@ -158,75 +105,53 @@ export async function login(input: {
   }
 }
 
-export function register(input: {
-  username: string;
-  email: string;
-  password: string;
-}): Promise<AuthResult> {
-  return request<AuthResult>("/auth/register", {
+export function register(input) {
+  return request("/auth/register", {
     method: "POST",
     body: input,
   });
 }
 
-export function listProjects(token: string, signal?: AbortSignal) {
-  return request<Project[]>("/projects", { token, signal });
+export function listProjects(token, signal) {
+  return request("/projects", { token, signal });
 }
 
-export function createProject(
-  token: string,
-  input: { projectName: string; repositoryUrl?: string },
-) {
-  return request<Project>("/projects", {
+export function createProject(token, input) {
+  return request("/projects", {
     method: "POST",
     token,
     body: input,
   });
 }
 
-export function getProject(
-  token: string,
-  projectId: string,
-  signal?: AbortSignal,
-) {
-  return request<Project>(`/projects/${projectId}`, { token, signal });
+export function getProject(token, projectId, signal) {
+  return request(`/projects/${projectId}`, { token, signal });
 }
 
-export function updateProjectRepository(
-  token: string,
-  projectId: string,
-  repositoryUrl: string,
-) {
-  return request<Project>(`/projects/${projectId}`, {
+export function updateProjectRepository(token, projectId, repositoryUrl) {
+  return request(`/projects/${projectId}`, {
     method: "PUT",
     token,
     body: { repositoryUrl },
   });
 }
 
-export function listDeployments(
-  token: string,
-  projectId: string,
-  signal?: AbortSignal,
-) {
-  return request<Deployment[]>(`/deployments/project/${projectId}`, {
+export function listDeployments(token, projectId, signal) {
+  return request(`/deployments/project/${projectId}`, {
     token,
     signal,
   });
 }
 
-export function getDeployment(
-  token: string,
-  deploymentId: string,
-  signal?: AbortSignal,
-) {
-  return request<Deployment>(`/deployments/${deploymentId}`, { token, signal });
+export function getDeployment(token, deploymentId, signal) {
+  return request(`/deployments/${deploymentId}`, { token, signal });
 }
 
-export function createDeployment(token: string, projectId: string) {
-  return request<Deployment>(`/deployments/${projectId}`, {
+export function createDeployment(token, projectId, input) {
+  return request(`/deployments/${projectId}`, {
     method: "POST",
     token,
+    body: input,
   });
 }
 
@@ -235,34 +160,30 @@ export function createDeployment(token: string, projectId: string) {
  * duration of the deployment, so callers should poll getDeployment() in
  * parallel if they want live status updates.
  */
-export function executeDeployment(
-  token: string,
-  deploymentId: string,
-  signal?: AbortSignal,
-) {
-  return request<Deployment>(`/deployments/${deploymentId}/execute`, {
+export function executeDeployment(token, deploymentId, signal) {
+  return request(`/deployments/${deploymentId}/execute`, {
     method: "POST",
     token,
     signal,
   });
 }
 
-export function deleteDeployment(token: string, deploymentId: string) {
-  return request<void>(`/deployments/${deploymentId}`, {
+export function deleteDeployment(token, deploymentId) {
+  return request(`/deployments/${deploymentId}`, {
     method: "DELETE",
     token,
   });
 }
 
-export function deleteProjectDeployments(token: string, projectId: string) {
-  return request<void>(`/projects/${projectId}/deployments`, {
+export function deleteProjectDeployments(token, projectId) {
+  return request(`/projects/${projectId}/deployments`, {
     method: "DELETE",
     token,
   });
 }
 
-function parseSseEvent(rawEvent: string): string | null {
-  const dataLines: string[] = [];
+function parseSseEvent(rawEvent) {
+  const dataLines = [];
 
   for (const line of rawEvent.split("\n")) {
     if (line.startsWith("data:")) {
@@ -294,12 +215,8 @@ function parseSseEvent(rawEvent: string): string | null {
  * Streams a deployment's container logs. EventSource cannot send bearer
  * headers, so this reads the SSE response body from a normal fetch().
  */
-export async function streamDeploymentLogs(
-  token: string,
-  deploymentId: string,
-  options: { signal?: AbortSignal; onLog: (chunk: string) => void },
-): Promise<void> {
-  let response: Response;
+export async function streamDeploymentLogs(token, deploymentId, options) {
+  let response;
   try {
     response = await fetch(`${API_BASE_URL}/deployments/${deploymentId}/logs`, {
       headers: {
@@ -360,13 +277,13 @@ export async function streamDeploymentLogs(
   }
 }
 
-const ACTIVE_STATUSES: DeploymentStatus[] = [
+const ACTIVE_STATUSES = [
   "CLONING",
   "BUILDING",
   "STARTING",
 ];
 
-export function isDeploymentActive(status: DeploymentStatus) {
+export function isDeploymentActive(status) {
   return ACTIVE_STATUSES.includes(status);
 }
 
@@ -376,7 +293,7 @@ export function isDeploymentActive(status: DeploymentStatus) {
  * be told the same base domain to build a link. The value may include a
  * scheme; HTTPS is assumed when it does not.
  */
-export function deploymentUrl(deploymentId: string): string | null {
+export function deploymentUrl(deploymentId) {
   const domain = process.env.NEXT_PUBLIC_DEPLOY_DOMAIN?.trim();
   if (!domain) return null;
 

@@ -8,45 +8,23 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
-  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ApiError,
-  login,
-  register,
-  type AuthResult,
-  type AuthUser,
-} from "@/lib/api";
+import { ApiError, login, register } from "@/lib/api";
 
-type AuthMode = "login" | "signup" | null;
-
-type AuthContextValue = {
-  open: AuthMode;
-  openLogin: (nextPath?: string) => void;
-  openSignup: () => void;
-  close: () => void;
-  ready: boolean;
-  user: AuthUser | null;
-  accessToken: string | null;
-  setSession: (session: AuthResult) => void;
-  logout: () => void;
-};
-
-const AuthContext = createContext<AuthContextValue | null>(null);
+const AuthContext = createContext(null);
 
 const SESSION_KEY = "harbor.auth.session";
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-line bg-panel-2 px-4 py-3 text-[15px] text-fg placeholder:text-muted/70 outline-none transition-colors focus:border-secondary disabled:cursor-not-allowed disabled:opacity-60";
 
-function readStoredSession(): AuthResult | null {
+function readStoredSession() {
   try {
     const raw = window.localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
 
-    const parsed = JSON.parse(raw) as Partial<AuthResult>;
+    const parsed = JSON.parse(raw);
     if (
       typeof parsed.accessToken !== "string" ||
       typeof parsed.username !== "string" ||
@@ -73,13 +51,7 @@ export function useAuth() {
   return ctx;
 }
 
-function AuthDialog({
-  mode,
-  onClose,
-}: {
-  mode: Exclude<AuthMode, null>;
-  onClose: () => void;
-}) {
+function AuthDialog({ mode, onClose }) {
   const { setSession } = useAuth();
   const isLogin = mode === "login";
 
@@ -87,11 +59,11 @@ function AuthDialog({
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
+    const onKeyDown = (e) => {
       if (e.key === "Escape") onClose();
     };
     const prev = document.body.style.overflow;
@@ -103,7 +75,7 @@ function AuthDialog({
     };
   }, [onClose]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (pending) return;
 
@@ -304,7 +276,7 @@ function AuthDialog({
   );
 }
 
-function AuthSwitch({ target, children }: { target: Exclude<AuthMode, null>; children: ReactNode }) {
+function AuthSwitch({ target, children }) {
   const { openLogin, openSignup } = useAuth();
   return (
     <button
@@ -317,12 +289,12 @@ function AuthSwitch({ target, children }: { target: Exclude<AuthMode, null>; chi
   );
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }) {
   const router = useRouter();
-  const [open, setOpen] = useState<AuthMode>(null);
+  const [open, setOpen] = useState(null);
   const [ready, setReady] = useState(false);
-  const [session, setSessionState] = useState<AuthResult | null>(null);
-  const pendingRedirect = useRef<string | null>(null);
+  const [session, setSessionState] = useState(null);
+  const pendingRedirect = useRef(null);
 
   // Read the persisted session after mount so server and client markup match.
   // The URL can also ask for the dialog to open and carry a post-login target.
@@ -357,7 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Keep signed-in tabs in sync when one of them logs in or out.
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
+    const onStorage = (event) => {
       if (event.key === SESSION_KEY) {
         setSessionState(readStoredSession());
       }
@@ -366,7 +338,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const openLogin = useCallback((nextPath?: string) => {
+  const openLogin = useCallback((nextPath) => {
     if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
       pendingRedirect.current = nextPath;
     }
@@ -379,7 +351,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setSession = useCallback(
-    (next: AuthResult) => {
+    (next) => {
       setSessionState(next);
       try {
         window.localStorage.setItem(SESSION_KEY, JSON.stringify(next));

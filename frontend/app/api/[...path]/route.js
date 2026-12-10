@@ -1,5 +1,3 @@
-import type { NextRequest } from "next/server";
-
 /**
  * Same-origin gateway to the Harbor backend.
  *
@@ -34,9 +32,7 @@ const HOP_BY_HOP = new Set([
   "host",
 ]);
 
-type RouteContext = { params: Promise<{ path: string[] }> };
-
-async function proxy(request: NextRequest, context: RouteContext) {
+async function proxy(request, context) {
   const { path } = await context.params;
 
   const target = new URL(`${BACKEND_URL}/${path.join("/")}`);
@@ -50,7 +46,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
 
-  let upstream: Response;
+  let upstream;
   try {
     upstream = await fetch(target, {
       method: request.method,
@@ -61,7 +57,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
       redirect: "manual",
       cache: "no-store",
       signal: request.signal,
-    } as RequestInit & { duplex: "half" });
+    });
   } catch {
     return Response.json(
       {

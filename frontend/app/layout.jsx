@@ -1,4 +1,3 @@
-import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import { ScrollFx } from "@/components/scroll-fx";
 import { DriftingAnchor } from "@/components/drifting-anchor";
@@ -8,7 +7,7 @@ import "./globals.css";
 const description =
   "Connect a Git repository and Harbor builds it, runs it, and gives it a live address. No servers to configure, nothing to babysit.";
 
-export const metadata: Metadata = {
+export const metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   ),
@@ -29,7 +28,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
+export const viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#eff2f5" },
     { media: "(prefers-color-scheme: dark)", color: "#07101b" },
@@ -39,9 +38,7 @@ export const viewport: Viewport = {
 /* Runs before the body paints, so the first frame is already the right theme. */
 const bootScript = `(function(){var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}d.dataset.theme=t}catch(e){d.dataset.theme="dark"}})();`;
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="grain min-h-svh">

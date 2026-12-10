@@ -28,9 +28,9 @@ The repository contains the backend, its deployment infrastructure, and the fron
 - `backend/src/main/java/com/waffles/harbor/config/`: application-level configuration such as the SSE executor.
 - `backend/src/test/`: unit, repository, controller, and integration tests.
 - `backend/Dockerfile`: multi-stage build for the backend image.
-- `frontend/app/`: Next.js App Router pages, the authenticated console routes (`/dashboard`, `/projects/[projectId]`, `/deployments/[deploymentId]`), and `app/api/[...path]/route.ts`, which proxies `/api/*` to the backend.
+- `frontend/app/`: Next.js App Router pages, the authenticated console routes (`/dashboard`, `/projects/[projectId]`, `/deployments/[deploymentId]`), and `app/api/[...path]/route.js`, which proxies `/api/*` to the backend.
 - `frontend/components/`: UI components, auth provider/session handling, dialogs, and status indicators.
-- `frontend/lib/`: typed backend API client, SSE log parser, and deployment URL helper.
+- `frontend/lib/`: backend API client, SSE log parser, and deployment URL helper.
 - `frontend/Dockerfile`: multi-stage production build for the frontend image.
 - `docker-compose.yml`: PostgreSQL, Harbor backend, Harbor frontend, Traefik, and Cloudflare Tunnel services/networks.
 - `dev_logs/`: phase plans and design decisions.
@@ -45,9 +45,9 @@ The repository contains the backend, its deployment infrastructure, and the fron
 - Start the stack from the repository root with `docker compose up --build` after configuring `.env`.
 - Build the backend directly from `backend/` with `./mvnw clean package`; run it with `./mvnw spring-boot:run` only after providing the required environment variables.
 - Run backend tests from `backend/` with `./mvnw test` (Windows: `mvnw.cmd test`). Tests that use Testcontainers need Docker available.
-- The frontend is Next.js 16 (App Router) with React 19, TypeScript, and Tailwind. From `frontend/`, use `npm run dev` for local work and `npm run build`/`npm run start` for the production build; `npm run typecheck` runs TypeScript.
+- The frontend is Next.js 16 (App Router) with React 19, JavaScript (JSX), and Tailwind. From `frontend/`, use `npm run dev` for local work and `npm run build`/`npm run start` for the production build. Path aliases (`@/*`) live in `jsconfig.json`.
 - `NEXT_PUBLIC_*` frontend values are inlined at build time (Compose passes them as build args), so changing `NEXT_PUBLIC_SITE_URL` or `NEXT_PUBLIC_DEPLOY_DOMAIN` requires rebuilding the frontend image.
-- The browser only talks to the frontend. Its `app/api/[...path]/route.ts` handler forwards `/api/*` to `INTERNAL_API_URL` (`http://spring:8080` in Compose, `http://localhost:8080` by default locally), forwarding headers, bodies, status codes, and streamed SSE bodies unchanged.
+- The browser only talks to the frontend. Its `app/api/[...path]/route.js` handler forwards `/api/*` to `INTERNAL_API_URL` (`http://spring:8080` in Compose, `http://localhost:8080` by default locally), forwarding headers, bodies, status codes, and streamed SSE bodies unchanged.
 - The backend is intentionally not published on a host port and has no Traefik labels; only the frontend joins `harbor-proxy`. Do not expose the backend directly without an explicit security decision.
 
 ## API areas

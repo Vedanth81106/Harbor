@@ -1,6 +1,4 @@
-import type { DeploymentStatus } from "@/lib/api";
-
-const styles: Record<DeploymentStatus, string> = {
+const styles = {
   QUEUED: "border-line bg-panel-2 text-muted",
   CLONING: "border-secondary-border bg-secondary-wash text-secondary",
   BUILDING: "border-secondary-border bg-secondary-wash text-secondary",
@@ -10,7 +8,7 @@ const styles: Record<DeploymentStatus, string> = {
   STOPPED: "border-line bg-panel-2 text-muted",
 };
 
-const labels: Record<DeploymentStatus, string> = {
+const labels = {
   QUEUED: "Queued",
   CLONING: "Cloning",
   BUILDING: "Building",
@@ -20,7 +18,7 @@ const labels: Record<DeploymentStatus, string> = {
   STOPPED: "Stopped",
 };
 
-export function StatusPill({ status }: { status: DeploymentStatus }) {
+export function StatusPill({ status }) {
   const active =
     status === "CLONING" || status === "BUILDING" || status === "STARTING";
 

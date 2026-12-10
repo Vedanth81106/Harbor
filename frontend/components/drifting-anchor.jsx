@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
  * scrolling down pays out the chain, scrolling up reels it back in.
  */
 export function DriftingAnchor() {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef(null);
 
   useEffect(() => {
     const el = ref.current;

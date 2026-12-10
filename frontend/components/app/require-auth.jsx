@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 
-export function RequireAuth({ children }: { children: React.ReactNode }) {
+export function RequireAuth({ children }) {
   const { user, ready, openLogin } = useAuth();
   const router = useRouter();
   const pathname = usePathname();

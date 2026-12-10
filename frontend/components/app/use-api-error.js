@@ -13,7 +13,7 @@ export function useApiError() {
   const { logout } = useAuth();
 
   return useCallback(
-    (error: unknown): string | null => {
+    (error) => {
       if (isAbortError(error)) return null;
 
       if (error instanceof ApiError && error.status === 401) {

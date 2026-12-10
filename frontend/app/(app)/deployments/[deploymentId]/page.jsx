@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -30,12 +24,9 @@ import {
   isAbortError,
   isDeploymentActive,
   streamDeploymentLogs,
-  type Deployment,
-  type DeploymentStatus,
-  type Project,
 } from "@/lib/api";
 
-const statusCopy: Record<DeploymentStatus, string> = {
+const statusCopy = {
   QUEUED: "Queued. Run it to start the clone → build → start pipeline.",
   CLONING: "Cloning the repository into the deployment workspace.",
   BUILDING: "Building the Docker image from the repository's Dockerfile.",
@@ -47,35 +38,35 @@ const statusCopy: Record<DeploymentStatus, string> = {
 };
 
 export default function DeploymentPage() {
-  const params = useParams<{ deploymentId: string }>();
+  const params = useParams();
   const deploymentId = params.deploymentId;
   const router = useRouter();
   const { accessToken } = useAuth();
   const reportError = useApiError();
 
-  const [deployment, setDeployment] = useState<Deployment | null>(null);
-  const [project, setProject] = useState<Project | null>(null);
+  const [deployment, setDeployment] = useState(null);
+  const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
   const [running, setRunning] = useState(false);
 
   const [logText, setLogText] = useState("");
-  const [logError, setLogError] = useState<string | null>(null);
+  const [logError, setLogError] = useState(null);
   const [streaming, setStreaming] = useState(false);
-  const logAbort = useRef<AbortController | null>(null);
-  const logPane = useRef<HTMLPreElement>(null);
+  const logAbort = useRef(null);
+  const logPane = useRef(null);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState(null);
 
   const active = running || (deployment ? isDeploymentActive(deployment.status) : false);
   const publicUrl = deployment ? deploymentUrl(deployment.deploymentId) : null;
 
   const fetchDeployment = useCallback(
-    async (signal?: AbortSignal, quiet = false) => {
+    async (signal, quiet = false) => {
       if (!accessToken) return null;
 
       try {
@@ -308,12 +299,26 @@ export default function DeploymentPage() {
           </Detail>
 
           <Detail label="Image">
-            {deployment.imageName ? (
+            {deployment.imageNames.length > 0 ? (
               <span className="break-all font-mono text-[12.5px]">
-                {deployment.imageName}
+                {deployment.imageNames.join(", ")}
               </span>
             ) : (
               <span className="text-muted">Not built yet</span>
+            )}
+          </Detail>
+
+          <Detail label="Public port">
+            <span className="font-mono text-[12.5px]">{deployment.publicPort}</span>
+          </Detail>
+
+          <Detail label="Public service">
+            {deployment.publicService ? (
+              <span className="font-mono text-[12.5px]">
+                {deployment.publicService}
+              </span>
+            ) : (
+              <span className="text-muted">Dockerfile deployment</span>
             )}
           </Detail>
 
@@ -423,13 +428,7 @@ export default function DeploymentPage() {
   );
 }
 
-function Detail({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+function Detail({ label, children }) {
   return (
     <div>
       <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">

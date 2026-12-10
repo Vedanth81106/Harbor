@@ -2,9 +2,7 @@ import { AppHeader } from "@/components/app/app-header";
 import { RequireAuth } from "@/components/app/require-auth";
 import { SiteFooter } from "@/components/site-footer";
 
-export default function AppLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function AppLayout({ children }) {
   return (
     <RequireAuth>
       <div className="flex min-h-svh flex-col">

@@ -40,7 +40,7 @@ export function ScrollFx() {
     });
 
     let frame = 0;
-    const raf = (time: number) => {
+    const raf = (time) => {
       lenis.raf(time);
       frame = requestAnimationFrame(raf);
     };

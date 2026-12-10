@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 export const cardClass =
   "rounded-2xl border border-panel-line bg-panel shadow-[var(--panel-shadow)]";
 
@@ -8,13 +6,7 @@ export const inputClass =
 
 export const labelClass = "block text-[13px] font-medium text-fg";
 
-export function ErrorBanner({
-  message,
-  className = "",
-}: {
-  message: string;
-  className?: string;
-}) {
+export function ErrorBanner({ message, className = "" }) {
   return (
     <p
       role="alert"
@@ -25,7 +17,7 @@ export function ErrorBanner({
   );
 }
 
-export function PageLoading({ label = "Loading" }: { label?: string }) {
+export function PageLoading({ label = "Loading" }) {
   return (
     <div className="flex items-center justify-center gap-3 py-20 text-[14px] text-muted">
       <span
@@ -37,17 +29,7 @@ export function PageLoading({ label = "Loading" }: { label?: string }) {
   );
 }
 
-export function PageHeader({
-  eyebrow,
-  title,
-  description,
-  actions,
-}: {
-  eyebrow?: string;
-  title: string;
-  description?: string;
-  actions?: ReactNode;
-}) {
+export function PageHeader({ eyebrow, title, description, actions }) {
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -70,15 +52,7 @@ export function PageHeader({
   );
 }
 
-export function EmptyState({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description: string;
-  action?: ReactNode;
-}) {
+export function EmptyState({ title, description, action }) {
   return (
     <div className={`${cardClass} px-8 py-16 text-center`}>
       <span

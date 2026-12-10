@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
 import { HarborScene } from "@/components/harbor-scene";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = {
+export const metadata = {
   title: "Lost at sea — Harbor",
 };
 

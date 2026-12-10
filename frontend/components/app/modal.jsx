@@ -1,22 +1,12 @@
 "use client";
 
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId } from "react";
 
-export function Modal({
-  title,
-  description,
-  onClose,
-  children,
-}: {
-  title: string;
-  description?: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
+export function Modal({ title, description, onClose, children }) {
   const titleId = useId();
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKeyDown = (event) => {
       if (event.key === "Escape") onClose();
     };
     const previous = document.body.style.overflow;

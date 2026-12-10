@@ -1,29 +1,23 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/app/modal";
 import { useApiError } from "@/components/app/use-api-error";
 import { ErrorBanner, inputClass, labelClass } from "@/components/app/ui";
 import { useAuth } from "@/components/auth/auth-provider";
-import { createProject, type Project } from "@/lib/api";
+import { createProject } from "@/lib/api";
 
-export function CreateProjectDialog({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (project: Project) => void;
-}) {
+export function CreateProjectDialog({ onClose, onCreated }) {
   const { accessToken } = useAuth();
   const reportError = useApiError();
 
   const [projectName, setProjectName] = useState("");
   const [repositoryUrl, setRepositoryUrl] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!accessToken || pending) return;
 
